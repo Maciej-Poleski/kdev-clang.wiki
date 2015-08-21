@@ -1,1 +1,38 @@
-Internally it uses Clang to
+# Design
+
+## Glue to existing code
+`KDevRefactorings` is a class used as "glue code" between Plugin API and (optional) refactorings. It comes in two versions with the same interface:
+- Disabled - used when Refactorings cannot be build (because of wrong Clang version or non-unix platform)
+- Enabled
+
+Enabled `KDevRefactorings` contains:
+- `fillContextMenu` - hook used to inject refactoring actions into context menu of kdev-clang plugin
+- `RefactoringContext` - described in detail below. Provides important functionality to be used by implementation of refactorings. 
+- `RefactoringManager` - described in detail below. Basically its task is to decide which refactoring actions are applicable "here" when context menu is requested.
+
+### RefactoringManager
+Its interface is very simple. Contains `fillContextMenu` function which is invoked from `KDevRefactorings`s `fillContextMenu`. Its task is to schedule simple discovery and leave placeholders in context menu to be filled with refactorings when list will be ready.
+
+The idea is to use Clang to get AST for source code, decide on changes which are required, translate them to KDevelop form (`DocumentChangeSet`) and commit them.
+
+It follows well advertised approach of building `RefactoringTool` and running `FrontendAction` over AST. (and that's the first mistake...). But lets start from the beginning.
+
+We want to build `RefactoringTool` what do we need?
+- CompilationDatabase
+ - When opened project is (re)configured we get new `compile_commands.json` file.
+ - We use this file to build CompilationDatabase. Clang provides something like `CompilationDatabase giveMeNewCompilationDatabase(string pathToBuildDir)`
+- List of Translation Units we want our `FrontendAction` be run on.
+ - For `RefactoringManager` (described below) and simple "local" refactorings we want our action be run on single file
+ - For "fully fledged" refactorings we take list of files from generated `CompilationDatabase`. All of them.
+- Cache
+ - RefactoringTool will create default `FileManager`. We cannot change that.
+ - But we still have some files opened in editor and unsaved changes in them.
+ - We take all opened files and `mapVirtualFile` on created `RefactoringTool`.
+ - Every time something is changed in any opened document we consider cache as _dirty_ and have to rebuild `RefactoringTool` (because there is no way to remove mapped file)
+
+
+# How does it work
+## What happens when You right click?
+The first step is to decide what can be done "here". 
+
+# What can be improved
