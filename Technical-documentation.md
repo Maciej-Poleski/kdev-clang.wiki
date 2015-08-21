@@ -13,6 +13,8 @@ Enabled `KDevRefactorings` contains:
 ### RefactoringManager
 Its interface is very simple. Contains `fillContextMenu` function which is invoked from `KDevRefactorings`s `fillContextMenu`. Its task is to schedule simple discovery and leave placeholders in context menu to be filled with refactorings when list will be ready.
 
+## Internals
+
 The idea is to use Clang to get AST for source code, decide on changes which are required, translate them to KDevelop form (`DocumentChangeSet`) and commit them.
 
 It follows well advertised approach of building `RefactoringTool` and running `FrontendAction` over AST. (and that's the first mistake...). But lets start from the beginning.
