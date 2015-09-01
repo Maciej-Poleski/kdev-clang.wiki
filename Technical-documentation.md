@@ -13,13 +13,23 @@ Enabled `KDevRefactorings` contains:
 ### RefactoringManager
 Its interface is very simple. Contains `fillContextMenu` function which is invoked from `KDevRefactorings`s `fillContextMenu`. Its task is to schedule simple discovery and leave placeholders in context menu to be filled with refactorings when list will be ready.
 
+### RefactoringContext
+Primary environment for all operations involving Clang. It is used virtually in two cases:
+
+1. To run some action over single file (translation file) - used mainly by `RefactoringManager`, but also for refactorings which know in advance on which file (only one) action is to be run.
+2. To run some action over all files in project(s) (all translation units including even generated sources like `moc` files in Qt). Used mainly by implementation of refactoring tool.
+
+Current implementation chose approach of using `clang::tooling::RefactoringTool` as an "action runner" (which is not necessary "the one way" to do that). It means that `RefactoringContext` has to manage a `RefactoringTool` (which is exposed by interface) for use by implementations. More details on `RefactoringTool` below (internals).
+
+`RefactoringContext` provide a few (important) convenience methods. The most important of them are `schedule*` which are used to invoke refactoring action on background and wait for result (with GUI blocked by modal dialog, but not freezed). It is a big TODO to enable interruption of this process (which may be very long). There are also methods providing basic communication with user (reporting error/information). 
+
 ## Internals
 
 The idea is to use Clang to get AST for source code, decide on changes which are required, translate them to KDevelop form (`DocumentChangeSet`) and commit them.
 
 It follows well advertised approach of building `RefactoringTool` and running `FrontendAction` over AST. (and that's the first mistake...). But lets start from the beginning.
 
-We want to build `RefactoringTool` what do we need?
+We want to build `RefactoringTool`. What do we need?
 - CompilationDatabase
  - When opened project is (re)configured we get new `compile_commands.json` file.
  - We use this file to build CompilationDatabase. Clang provides something like `CompilationDatabase giveMeNewCompilationDatabase(string pathToBuildDir)`
