@@ -1,7 +1,7 @@
 # Design
 
 ## Glue to existing code
-`KDevRefactorings` is a class used as "glue code" between Plugin API and (optional) refactorings. It comes in two versions with the same interface:
+`KDevRefactorings` is a class used as "glue code" between Plugin API (`ClangSupport`) and (optional) refactorings. It comes in two versions with the same interface:
 - Disabled - used when Refactorings cannot be build (because of wrong Clang version or non-unix platform)
 - Enabled
 
