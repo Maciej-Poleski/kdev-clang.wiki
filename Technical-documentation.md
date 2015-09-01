@@ -45,6 +45,19 @@ We want to build `RefactoringTool`. What do we need?
 
 # How does it work
 ## What happens when You right click?
-The first step is to decide what can be done "here". 
+The first step is to decide what can be done "here". There is one special AST Visitor implemented manually just for this task. When You right click, we have information in which file (document) click occurred. We check in order:
+
+1. If this file is a main file for some TU in our `CompilationDatabase`. In such case, we will invoke Visitor just on this file.
+2. If not, try to find buddy. Basically when You right click in header file - it is not main file for any TU. But it is very common to have header file and source file for some class. We try to pick appropriate source file for given header file and proceed as above.
+3. If both of above tries failed, we fallback to run Visitor over all TUs in `CompilationDatabase`. (if You have to wait extremely long after right click, it is likely that this is the case)
+
+Visitor looks for some specific AST nodes and if:
+
+- We have AST node of interesting type
+- And its location in source code is "compatible" with location of right click (or range)
+
+special code is invoked to create selected instances of `Refactoring` implementations and send them to `ContextMenuMutator` which task is to embed these refactorings in already opened context menu.
+
+## What is `Refactoring` 
 
 # What can be improved
