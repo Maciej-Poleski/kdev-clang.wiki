@@ -59,5 +59,43 @@ Visitor looks for some specific AST nodes and if:
 special code is invoked to create selected instances of `Refactoring` implementations and send them to `ContextMenuMutator` which task is to embed these refactorings in already opened context menu.
 
 ## What is `Refactoring` 
+`Refactoring` is a base class for all refactoring tools implementations. Current design is very simple. Implementation has to provide two methods:
+
+1. `QString name() const` - returns human readable name of refactoring. Displayed to user in context menu.
+2. `llvm::ErrorOr<clang::tooling::Replacements> invoke(RefactoringContext *ctx)` - implementation of refactoring. `RefactoringContext` is passed in `ctx` parameter - ready to be used by implementation. Task of this method is to prepare `Replacements` and return them (or error). In most cases implementation will create some `FrontendActionFactory` and pass it to `run` method of `RefactoringTool` instance obtained using `RefactoringContext`.
+
+Two commonly used ways to get `FrontendActionFactory` is to:
+
+1. Manually create `RecursiveASTVisitor` instance (CRTP) and a few boxes for it and wrap it using `newFrontendActionFactory`.
+2. Use AST Matchers. Create `MatchFinder`, feed it with appropriate matchers and callbacks and wrap it using `newFrontendActionFactory(&finder_instance)`.
+
+Implementation of `invoke` method must take care of variety of task including:
+
+- obtaining additional information from user (if necessary)
+- handling errors (like inappropriate input from user)
+- handling cancel (user was unable to provide necessary information for the process)
+- schedule refactoring
+- return result
+
+To simplify implementation, `Refactoring` class provides a few helper methods:
+
+- `cancelledResult` - if user canceled, something must be returned. Quite reasonable object can be obtained using this method and returned as a result.
+- `newBusyDialog` - creates modal dialog showing information to the user: "refactoring is in progress"
+- `uiLockerCallback` - creates callback for `schedule*` method (from `RefactoringContext`). Callback will store result of refactoring in given object and close given dialog (created using `newBusyDialog`)
+
+It is much simpler to use `RefactoringContext` `schedule*` instead of two above methods directly:
+
+- `schedule(task, callback)` - applies initialized `RefactoringTool` on `task` in background and applies result on `callback` in foreground when `task` finishes.
+- `scheduleOnSingleFile(task, filename, callback)` - as above but `RefactoringTool` will run action over only one file - `filename`
+- **`scheduleRefactoring(task)`** - convenience method on top of `schedule` (and also `newBusyDialog` and `uiLockerCallback` from `Refactoring`). Creates modal dialog to block GUI, (`uiLocker = Refactoring::newBusyDialog()`), `Replacements` instance (`result`), `schedule`s `task` with callback `uiLockerCallback(uiLocker, result)`, blocks (GUI) on `uiLocker`. Callback breaks lock after `task` finish. Function returns `result`. `task`s result type must be convertible to `Replacements`. Its result is stored in `result` and returned by this method. **This is the most important method from `RefactoringContext`.** Almost all refactoring implementations want to invoke this method. Common usage looks like this:
+```c++
+Replacements invoke(RefactoringContext *ctx) {
+   // ...
+   return ctx->scheduleRefactoring([](RefactoringTool &tool) { /* use tool here and return Replacements */ });
+}
+```
+- `scheduleRefactoringWithError(task)` - as above but `task` may return error (`ErrorOr<Replacements>`). So this function can too. Solid function traits could merge these functions...
+
+In fact big piece of architecture exists only to enable convenient use of `RefactoringTool` as in above example. 
 
 # What can be improved
